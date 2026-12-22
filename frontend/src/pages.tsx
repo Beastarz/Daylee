@@ -3,10 +3,10 @@ import { getEntries, getPeople } from "./api";
 import { shortDay } from "./dates";
 import { Tag } from "./Tag";
 
-export type PageProps = { refresh: boolean; onDay: (day: string) => void };
+export type PageProps = { refresh: string; onDay: (day: string) => void };
 
 /** Loads a list when the page opens, and again when a turn starts or ends (a save can change it). */
-function useList<T>(load: () => Promise<T[]>, refresh: boolean) {
+function useList<T>(load: () => Promise<T[]>, refresh: string) {
   const [items, setItems] = useState<T[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {

@@ -1,14 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type DayView, getDay, startTurn, type TurnAction } from "./api";
 import { Calendar } from "./Calendar";
 import { Chat } from "./Chat";
-import { isDay, isMonth, longDay, todayIso } from "./dates";
+import { isDay, isMonth, longDay, shortDay, todayIso } from "./dates";
 import { PAGES } from "./pages";
+import { loadSettings, storeSettings } from "./settings";
+import { SettingsPanel } from "./SettingsPanel";
 import { Sidebar } from "./Sidebar";
 
 /** The turn in progress. It belongs to its day, so opening another day never shows its text there. */
 export type Turn = { day: string; action: TurnAction; sent: string; status: string; reply: string };
 export type Feedback = { tone: "error" | "notice"; text: string };
+/** "Save all" on the calendar: which day it is on, out of how many. */
+export type SaveAll = { current: number; total: number; stopping: boolean };
 
 // The address holds the view (#/2026-12-22, #/calendar/2026-12 or #/people), so Back and refresh work.
 type Route = { view: "chat"; day: string } | { view: "calendar"; month: string } | { view: "page"; path: string };
@@ -30,9 +34,14 @@ export function App() {
   const [feedback, setFeedback] = useState<Record<string, Feedback | undefined>>({});
   const [turn, setTurn] = useState<Turn | null>(null);
   const [sidebar, setSidebar] = useState(false);
+  const [settings, setSettings] = useState(loadSettings);
+  const [saveAll, setSaveAll] = useState<SaveAll | null>(null);
+  const [saveAllResult, setSaveAllResult] = useState<Feedback | null>(null);
+  const stopSaveAll = useRef(false);
   const inTurn = useRef(false); // set at once, unlike state, so a double click can't start two turns
   const turnCount = useRef(0); // a day loaded before a turn began is out of date
 
+  useLayoutEffect(() => storeSettings(settings), [settings]);
   useEffect(() => {
     const update = () => setRoute(readRoute());
     addEventListener("hashchange", update);
@@ -69,15 +78,16 @@ export function App() {
     return () => clearInterval(timer);
   }, [day, waiting, load]);
 
-  /** Runs one turn. False if the app refused it, so the chat can give the typed text back. */
-  async function run(d: string, action: TurnAction, body: object = {}, sent = ""): Promise<boolean> {
-    if (inTurn.current) return false;
+  /** Runs one turn. `accepted` is false if the app refused it, so the chat can give the typed text back. */
+  async function run(d: string, action: TurnAction, body: object = {}, sent = ""): Promise<{ accepted: boolean; saved: boolean }> {
+    if (inTurn.current) return { accepted: false, saved: false };
     inTurn.current = true;
     turnCount.current++;
     tell(d);
     setTurn({ day: d, action, sent, status: "", reply: "" });
     let accepted = false;
     let updated: DayView | null = null;
+    let saved = false;
     try {
       const events = await startTurn(d, action, body);
       accepted = true;
@@ -87,6 +97,7 @@ export function App() {
         if (e.type === "done") {
           finished = true;
           updated = e.day;
+          saved = action === "save" && !failed && e.day?.status === "saved";
           if (e.notice && !failed) tell(d, { tone: "notice", text: e.notice });
         } else if (e.type === "error") {
           failed = true;
@@ -105,15 +116,43 @@ export function App() {
       if (fresh) setDays((all) => ({ ...all, [d]: fresh }));
       setTurn(null);
     }
-    return accepted;
+    return { accepted, saved };
   }
+
+  /** Saves the given days one after another: there is one local model. A day that fails doesn't stop the rest. */
+  async function saveDays(dates: string[]) {
+    if (saveAll || inTurn.current) return;
+    stopSaveAll.current = false;
+    setSaveAllResult(null);
+    const failed: string[] = [];
+    let done = 0;
+    for (const [i, d] of dates.entries()) {
+      if (stopSaveAll.current) break;
+      setSaveAll({ current: i + 1, total: dates.length, stopping: false });
+      if ((await run(d, "save")).saved) done++;
+      else failed.push(d);
+    }
+    setSaveAll(null);
+    const savedText = `Saved ${done} ${done === 1 ? "day" : "days"}.`;
+    setSaveAllResult(
+      failed.length
+        ? { tone: "error", text: `${done ? `${savedText} ` : ""}Couldn't save ${failed.map(shortDay).join("; ")}. Open the day to see why.` }
+        : { tone: "notice", text: savedText },
+    );
+  }
+  useEffect(() => {
+    if (route.view !== "calendar") setSaveAllResult(null); // seen, so it isn't there next time
+  }, [route.view]);
 
   const openPage = (path: string) => {
     setSidebar(false);
     go(path);
   };
   const page = route.view === "page" ? PAGES.find((p) => p.path === route.path) : undefined;
-  const canSave = !!view?.unsaved && !running && !view.busy && view.proposals.length === 0;
+  // Changes whenever a save may have changed the lists, also between two days of a "Save all".
+  const refresh = `${running} ${saveAll?.current ?? 0}`;
+  const blocked = running || saveAll !== null;
+  const canSave = !!view?.unsaved && !blocked && !view.busy && view.proposals.length === 0;
   const saving = turn?.action === "save" && turn.day === day;
 
   return (
@@ -148,9 +187,24 @@ export function App() {
           )}
         </div>
       </header>
-      {page && <page.Page refresh={running} onDay={go} />}
+      {page && <page.Page refresh={refresh} onDay={go} />}
       {route.view === "calendar" && (
-        <Calendar month={route.month} refresh={running} onMonth={(m) => go(`calendar/${m}`)} onDay={go} />
+        <Calendar
+          month={route.month}
+          refresh={refresh}
+          blocked={blocked}
+          saveAll={saveAll}
+          saveAllResult={saveAllResult}
+          onSaveAll={(dates) => void saveDays(dates)}
+          onStopSaveAll={() => {
+            stopSaveAll.current = true;
+            setSaveAll((s) => s && { ...s, stopping: true });
+          }}
+          people={settings.showPeople}
+          onPeople={(showPeople) => setSettings({ ...settings, showPeople })}
+          onMonth={(m) => go(`calendar/${m}`)}
+          onDay={go}
+        />
       )}
       {route.view === "chat" && (
         <Chat
@@ -158,11 +212,12 @@ export function App() {
           day={route.day}
           view={view}
           turn={turn?.day === route.day ? turn : null}
-          blocked={running}
+          blocked={blocked}
           feedback={feedback[route.day]}
-          onRun={(action, body, sent) => run(route.day, action, body, sent)}
+          onRun={async (action, body, sent) => (await run(route.day, action, body, sent)).accepted}
         />
       )}
+      <SettingsPanel settings={settings} onChange={setSettings} />
       <Sidebar open={sidebar} current={page?.path ?? ""} onClose={() => setSidebar(false)} onPage={openPage} />
     </div>
   );

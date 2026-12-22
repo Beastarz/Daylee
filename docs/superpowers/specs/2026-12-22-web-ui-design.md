@@ -59,6 +59,9 @@ Maya, Dev
 - Tags are coloured chips; a tag always has the same colour. Three show, then "+2".
 - "Show people" adds names under the tags. The choice is remembered in the browser.
 - Clicking a day opens its chat. Future days are disabled.
+- **Save all (added 2026-12-22)** appears when the month on screen has unsaved chats, with their count. It
+  saves them one at a time, oldest first, shows progress and can be stopped after the current day. A day
+  that fails is named and stays unsaved.
 - Day states: empty; **unsaved** (chat, never saved); **saved** (tags); **unsaved changes** (saved,
   then chatted more: keeps its tags and gets the unsaved mark). Marks use text as well as colour.
 
@@ -66,6 +69,9 @@ Maya, Dev
 tabs inside the sidebar). For now:
 - People: name, relation, facts, last mentioned. Expanding one lists their days; a day opens its chat.
 - Entries: newest first, with date, mood, summary and tags. Clicking one opens that day.
+
+**Settings (added 2026-12-22):** the logo sits in the bottom left corner of every page and opens a small
+panel: text size, "Show people on the calendar", and which model and folder are in use (read-only).
 
 **Look:** cream background, white surfaces, soft terracotta accent, muted warm chip colours, system
 fonts, rounded corners. Usable by keyboard and at phone width (calendar cells shrink to dots).

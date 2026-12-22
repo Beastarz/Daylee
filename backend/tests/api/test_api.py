@@ -239,6 +239,11 @@ def test_sidebar_lists(client):
     assert entry == {"date": "2026-10-19", "mood": 7, "summary": "You ate well.", "tags": ["food", "family"]}
 
 
+def test_about_names_the_model_and_folder(client):
+    about = client.get("/api/about").json()
+    assert about["model"] == "fake" and about["data_dir"]
+
+
 def test_calendar_month(client):
     data = client.get("/api/calendar", params={"month": "2026-10"}).json()
     assert data["today"] == "2026-10-19" and len(data["days"]) == 31

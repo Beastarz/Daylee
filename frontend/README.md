@@ -13,4 +13,5 @@ To work on it with live reload, run `uv run diary web --no-open` and `npm run de
 - `src/App.tsx`: which view is open (kept in the address), and the turn in progress
 - `src/Chat.tsx`, `src/Calendar.tsx`: the two main views
 - `src/pages.tsx`: the pages in the sidebar menu (Entries, People). Add one to `PAGES` to add a menu item
+- `src/SettingsPanel.tsx`, `src/settings.ts`: the settings behind the logo, kept in the browser
 - `src/api.ts`: calls to `backend/src/diary_agent/api/`

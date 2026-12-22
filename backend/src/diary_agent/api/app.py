@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from diary_agent.api.journal import BadRequest, Busy, Journal
+from diary_agent.core.config import settings
 
 # Windows can map .js to text/plain in the registry, and browsers refuse such module scripts.
 mimetypes.add_type("text/javascript", ".js")
@@ -93,6 +94,10 @@ def create_app(journal: Journal, dist: Path | None) -> FastAPI:
     @app.get("/api/entries")
     def entries():
         return journal.entries()
+
+    @app.get("/api/about")
+    def about():
+        return {"model": journal.ctx.model_name, "data_dir": str(settings.data_dir.resolve())}
 
     if dist is not None:
         app.mount("/", StaticFiles(directory=dist, html=True))

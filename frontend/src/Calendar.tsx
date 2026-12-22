@@ -1,19 +1,32 @@
 import { useEffect, useState } from "react";
 import { type CalendarDay, type CalendarMonth, getCalendar } from "./api";
+import type { Feedback, SaveAll } from "./App";
 import { leadingBlanks, longDay, monthName, shiftMonth, todayIso } from "./dates";
+import { Switch } from "./Switch";
 import { Tag } from "./Tag";
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const TAGS_SHOWN = 3;
-const PEOPLE_KEY = "calendar:people";
 const MARK = { empty: "", saved: "", unsaved: "Unsaved", changed: "Unsaved changes" };
 
-type Props = { month: string; refresh: boolean; onMonth: (month: string) => void; onDay: (day: string) => void };
+type Props = {
+  month: string;
+  refresh: string; // a new value reloads the month
+  blocked: boolean; // the model is busy with another turn
+  saveAll: SaveAll | null;
+  saveAllResult: Feedback | null;
+  onSaveAll: (days: string[]) => void;
+  onStopSaveAll: () => void;
+  people: boolean;
+  onPeople: (on: boolean) => void;
+  onMonth: (month: string) => void;
+  onDay: (day: string) => void;
+};
 
-export function Calendar({ month, refresh, onMonth, onDay }: Props) {
+export function Calendar({ month, refresh, people, onPeople, onMonth, onDay, ...props }: Props) {
+  const { blocked, saveAll, saveAllResult, onSaveAll, onStopSaveAll } = props;
   const [data, setData] = useState<{ month: string; result: CalendarMonth } | null>(null);
   const [error, setError] = useState("");
-  const [people, setPeople] = useState(() => localStorage.getItem(PEOPLE_KEY) === "on");
 
   useEffect(() => {
     let current = true;
@@ -29,10 +42,8 @@ export function Calendar({ month, refresh, onMonth, onDay }: Props) {
 
   const thisMonth = todayIso().slice(0, 7);
   const shown = data?.month === month ? data.result : null;
-  const togglePeople = () => {
-    localStorage.setItem(PEOPLE_KEY, people ? "off" : "on");
-    setPeople(!people);
-  };
+  // Only the month on screen, so nothing is saved that you can't see. Oldest first, as you lived it.
+  const unsaved = shown?.days.filter((d) => MARK[d.status]).map((d) => d.date) ?? [];
 
   return (
     <main className="calendar">
@@ -53,11 +64,31 @@ export function Calendar({ month, refresh, onMonth, onDay }: Props) {
             This month
           </button>
         )}
-        <button className="switch" role="switch" aria-checked={people} onClick={togglePeople}>
+        <Switch on={people} onChange={onPeople}>
           Show people
-          <span className="switch-track" aria-hidden="true" />
-        </button>
+        </Switch>
+        {saveAll ? (
+          <span className="save-all">
+            <span className="quiet" role="status">
+              Saving {saveAll.current} of {saveAll.total}…
+            </span>
+            <button className="secondary" disabled={saveAll.stopping} onClick={onStopSaveAll}>
+              {saveAll.stopping ? "Stopping…" : "Stop"}
+            </button>
+          </span>
+        ) : (
+          unsaved.length > 0 && (
+            <button className="primary save-all" disabled={blocked} onClick={() => onSaveAll(unsaved)}>
+              Save all ({unsaved.length})
+            </button>
+          )
+        )}
       </div>
+      {saveAllResult && (
+        <p className={`feedback calendar-feedback ${saveAllResult.tone}`} role="status">
+          {saveAllResult.text}
+        </p>
+      )}
       {error && <p className="feedback error">{error}</p>}
       <div className="weekdays" aria-hidden="true">
         {WEEKDAYS.map((name) => (

@@ -23,6 +23,7 @@ export type Person = {
   mentions: { date: string; what_happened: string }[];
 };
 export type Entry = { date: string; mood: number | null; summary: string; tags: string[] };
+export type About = { model: string; data_dir: string };
 export type TurnEvent =
   | { type: "status" | "token" | "error"; text: string }
   | { type: "done"; notice: string | null; day: DayView | null };
@@ -47,6 +48,7 @@ export const getDay = (day: string) => get<DayView>(`/days/${day}`);
 export const getCalendar = (month: string) => get<CalendarMonth>(`/calendar?month=${month}`);
 export const getPeople = () => get<Person[]>("/people");
 export const getEntries = () => get<Entry[]>("/entries");
+export const getAbout = () => get<About>("/about");
 
 /** One JSON object per line; a line can arrive split across chunks. */
 export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<TurnEvent> {
