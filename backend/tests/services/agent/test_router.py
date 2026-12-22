@@ -32,8 +32,8 @@ def test_checkin_answers_stay_in_checkin():
     assert out["messages"][0].content == "pretty good"
 
 
-def test_final_checkin_answer_goes_to_extract():
+def test_final_checkin_answer_gets_a_reply_and_is_not_saved():
     state = {"user_input": "my sister", "messages": [], "mode": "checkin", "checkin_step": len(CHECKIN_TOPICS)}
     out = router(state)
-    assert (out["route"], out["mode"]) == ("extract", "chat")
+    assert (out["route"], out["mode"]) == ("chat", "chat")
     assert out["messages"][0].content == "my sister"  # the answer is kept before writing up

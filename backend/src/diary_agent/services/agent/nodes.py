@@ -2,7 +2,8 @@
 
 Only chat_agent and checkin call the chat model. The router is deterministic, and the
 save path is extract (LLM) -> save (code) -> run_extractors (an LLM call per extractor, code
-writes). No human yes/no on that path; confirm_memory only answers the remember_fact tool.
+writes). Only /save starts that path (the web Save button sends it), and it asks nothing further;
+confirm_memory only answers the remember_fact tool.
 """
 
 import re
@@ -33,6 +34,7 @@ CHECKIN_TOPICS = (
     "anything that was hard or stressful",
     "something they're grateful for",
 )
+CHECKIN_DONE = "That's the end of the check-in. Save it when you're ready."
 MAX_TOOL_ROUNDS = 3  # per user turn; small models can keep calling tools forever
 GAVE_UP = "Sorry, I couldn't find that in your journal."
 # Tools are only offered for questions and requests. llama3.1 called a tool on 75% of plain
@@ -69,7 +71,8 @@ def router(state: DiaryState) -> dict:
 
     update["messages"] = [HumanMessage(text)]
     if in_checkin and state.get("checkin_step", 0) >= len(CHECKIN_TOPICS):
-        return {**update, "route": "extract", "mode": "chat"}  # last answer is in: write it up
+        # Last answer is in: reply to it and stop there. Saving is always the user's decision.
+        return {**update, "route": "chat", "mode": "chat", "notice": CHECKIN_DONE}
     return {**update, "route": "checkin" if in_checkin else "chat"}
 
 

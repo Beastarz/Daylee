@@ -32,7 +32,8 @@
                               then -> chat_agent to answer the remember_fact call.
 
 One invoke = one user turn. Multi-turn flows (the check-in) work because `mode` and
-`checkin_step` are in the checkpointed state, so the router knows where we left off.
+`checkin_step` are in the checkpointed state, so the router knows where we left off. The last
+check-in answer goes to chat_agent for a closing reply; only /save reaches extract.
 """
 
 import sqlite3

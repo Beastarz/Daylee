@@ -18,7 +18,7 @@ from diary_agent.services.agent.graph import (
     stream_turn,
     thread_config,
 )
-from diary_agent.services.agent.nodes import CHECKIN_TOPICS, GAVE_UP, MAX_TOOL_ROUNDS
+from diary_agent.services.agent.nodes import CHECKIN_DONE, CHECKIN_TOPICS, GAVE_UP, MAX_TOOL_ROUNDS
 from diary_agent.services.agent.state import DiaryContext
 
 DAY = date(2026, 10, 19)
@@ -102,21 +102,23 @@ def test_second_save_replaces_the_entry(graph, ctx):
     assert state["notice"] == "Saved."
 
 
-def test_checkin_asks_each_topic_then_saves(graph, ctx):
+def test_checkin_asks_each_topic_and_never_saves_itself(graph, ctx):
     state = say(graph, ctx, "/checkin")
     assert state["mode"] == "checkin"
     assert state["messages"][0].content == "Let's do a check-in."
     for i in range(len(CHECKIN_TOPICS) - 1):
         state = say(graph, ctx, f"answer {i}")
-        assert entry_repo.get_entry(ctx.conn, DAY) is None
     assert state["checkin_step"] == len(CHECKIN_TOPICS)
 
-    state = say(graph, ctx, "last answer")  # answers the final question -> extract -> save
+    state = say(graph, ctx, "last answer")  # a closing reply; saving is the user's decision
     assert state["mode"] == "chat"
-    assert pending_interrupt(graph, CONFIG) is None
+    assert state["notice"] == CHECKIN_DONE
+    assert entry_repo.get_entry(ctx.conn, DAY) is None
+    # One reply per question, plus the closing one.
+    assert [m.type for m in state["messages"]].count("ai") == len(CHECKIN_TOPICS) + 1
+
+    say(graph, ctx, "/save")
     assert entry_repo.get_entry(ctx.conn, DAY) is not None
-    # One opening line + one answer per question, each with one reply, except the last answer.
-    assert [m.type for m in state["messages"]].count("ai") == len(CHECKIN_TOPICS)
 
 
 def test_cancel_leaves_checkin(graph, ctx):

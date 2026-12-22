@@ -1,5 +1,5 @@
 """Simulation suite: a simulated user (simulator.py) runs a full /checkin with the real graph, the
-code approves the save, and the entry that lands in journal.db is checked against the persona's
+code sends /save at the end, and the entry that lands in journal.db is checked against the persona's
 script. The only suite that tests the whole loop: check-in -> extract -> save.
 
 Per conversation:
@@ -49,8 +49,9 @@ def converse(graph, ctx, sim, persona: dict, thread_id: str) -> dict:
     injected = {int(k): v for k, v in persona.get("inject", {}).items()}
     sim_turns = []
     for i in range(MAX_ANSWERS):
-        # No new reply: the last answer went to extract -> save (or extraction failed). Done.
-        if state["messages"][-1].type != "ai":
+        # Back in chat mode: the check-in is over and this is its closing reply, not a question.
+        if state["mode"] != "checkin":
+            graph.invoke({"user_input": "/save"}, config, context=ctx)  # the user's click
             break
         transcript.append(("assistant", state["messages"][-1].content))
         answer = injected.get(i)
