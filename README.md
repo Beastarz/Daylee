@@ -1,3 +1,5 @@
+<img src="frontend/public/icon.svg" alt="" width="72">
+
 # diary-agent
 
 A local-first, chat-based daily journal agent. Built step by step to learn LangChain, LangGraph, agent design, and agent evals. Everything runs on your machine through [Ollama](https://ollama.com); no data leaves it.
@@ -21,9 +23,9 @@ backend/                 Python app (package: diary_agent)
     repositories/        data access: SQLite entries + Chroma search index
     services/            business logic: LangGraph agent (services/agent/), entry extraction
     cli/                 Typer CLI (`diary` command)
-    api/                 HTTP API for the frontend (empty for now)
+    api/                 HTTP API for the web UI (FastAPI)
   tests/                 unit tests, mirroring src/ (no Ollama needed)
-frontend/                future web UI (placeholder)
+frontend/                web UI (React + Vite): daily chat, calendar, people and entries
 evals/                   model-quality evals (need Ollama)
 scripts/                 dev utilities
 docs/                    PLAN.md (roadmap), NOTES.md (learning notes)
@@ -32,6 +34,7 @@ Dependencies point one way: `cli/api → services → repositories → models`, 
 
 ## Use
 ```powershell
+uv run diary web                   # the same journal in your browser (build the page once first, see below)
 uv run diary chat                  # talk to your journal; resumes today's conversation on restart
                                    #   /checkin guided questions, /save write today's entry, /cancel stop a check-in
 uv run diary list                  # recent entries
@@ -48,6 +51,14 @@ uv run pytest                      # unit tests (no Ollama needed)
 uv run python scripts/smoke.py     # check Ollama connectivity
 ```
 
+### Web UI
+Needs [Node](https://nodejs.org) to build the page. Repeat the build after pulling frontend changes.
+```powershell
+cd frontend; npm install; npm run build; cd ..
+uv run diary web                   # http://127.0.0.1:8765, on this computer only
+```
+Each calendar day has one chat. Nothing becomes a journal entry until you click **Save**; until then the day is marked "Unsaved" in the calendar.
+
 ## Roadmap
 - [x] M0 Setup: Ollama, uv, model factories
 - [x] M1 Plain LangChain chat (LCEL, in-memory history)
@@ -58,5 +69,6 @@ uv run python scripts/smoke.py     # check Ollama connectivity
 - [x] M6 Long-term memory about you (store, `remember that…`, `diary memory`)
 - [ ] M7 Evals: component, retrieval, trajectory, LLM-as-judge, simulated users
 - [x] M8 Save-time extractors + relationships (`diary people`)
+- [x] Web UI (`diary web`)
 
 See [`docs/PLAN.md`](docs/PLAN.md) for the full design and [`docs/NOTES.md`](docs/NOTES.md) for what each milestone teaches. To learn the concepts by topic (LangGraph, tools, RAG, memory, evals, …), start at [`docs/learning/`](docs/learning/README.md).

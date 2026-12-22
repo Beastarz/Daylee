@@ -1,4 +1,4 @@
-# Unit tests (no Ollama: they use fakes) on Linux and Windows, plus a guard that keeps
+# Unit tests (no Ollama: they use fakes) on Linux and Windows, the web UI build, plus a guard that keeps
 # journal data and secrets out of the repo. Model-quality evals need a GPU + Ollama and
 # run locally (evals/), not here.
 name: CI
@@ -32,6 +32,20 @@ jobs:
       # Python comes from .python-version.
       - run: uv sync --locked
       - run: uv run pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
 
   privacy:
     runs-on: ubuntu-latest

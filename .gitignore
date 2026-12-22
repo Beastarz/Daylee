@@ -6,3 +6,6 @@ __pycache__/
 # Your journal is private - never commit it
 data/
 evals/results/
+
+frontend/node_modules/
+frontend/dist/

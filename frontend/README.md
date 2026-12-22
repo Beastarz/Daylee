@@ -1,5 +1,16 @@
 # frontend
 
-Placeholder for a future web UI. The app is CLI-only for now (`uv run diary chat`).
+The web UI: React + TypeScript + Vite, plain CSS, no other runtime dependencies.
 
-When a UI is built, it will talk to the backend over HTTP via `backend/src/diary_agent/api/`.
+```powershell
+npm install
+npm run build    # type check, then build to dist/, which `uv run diary web` serves
+npm test         # unit tests
+```
+
+To work on it with live reload, run `uv run diary web --no-open` and `npm run dev` side by side. `--no-open` still needs one earlier build.
+
+- `src/App.tsx`: which view is open (kept in the address), and the turn in progress
+- `src/Chat.tsx`, `src/Calendar.tsx`: the two main views
+- `src/pages.tsx`: the pages in the sidebar menu (Entries, People). Add one to `PAGES` to add a menu item
+- `src/api.ts`: calls to `backend/src/diary_agent/api/`

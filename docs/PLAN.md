@@ -29,6 +29,7 @@ Change log:
 - **2026-10-26:** the summary map step is now code, not an LLM call. `day_line()` builds each day from the fields the user approved (summary, highlights, challenges, gratitude, mood words); `CONDENSE_SYSTEM` was removed (prompt v1.10). Same probe results, sparse wording 2/3 → 3/3, and a month review takes 4.3 s instead of ~15 s. A stored per-entry `digest` was tried first and dropped (see NOTES.md M5).
 - **2026-10-22:** qwen3 dropped from the project (lost on CJK leaks in M1 and tool use in M4). llama3.1:8b is the only chat model; evals still take `--models` for future comparisons.
 - **M8 (2026-11-15):** one agent kept; the orchestrator / multi-agent design (`docs/superpowers/specs/2026-10-27-orchestrator-design.md`) was dropped because in this app the domains share one conversation and only diverge at save time. The post-save step became a registry of **extractors** (`services/extractors/`: contract, `EXTRACTORS` list, `run_all()` with no LangGraph imports). The save path has **no yes/no** any more (`confirm` and `update_memory` removed, `run_extractors` added), so a future scheduled end-of-day job can call it. Memory is the first extractor: it only *adds* (an overwrite is the one write `diary memory forget` can't undo) and leaves `person` items to the new **relationships** extractor, which writes `people` + `mentions` tables in journal.db (guardrail: the name must be in the user's own words). Known people reach the chat prompt by name match (`people_block`). `diary people list|show|forget`, a start-of-chat recap of what the last save wrote, and a `relationships` eval suite (24 cases). `remember_fact` keeps its confirmation. Prompt v1.11. Design: `docs/superpowers/specs/2026-11-15-extractor-chain-design.md`.
+- **Web UI (2026-12-22):** `diary web` serves a React + Vite page (`frontend/`) over a FastAPI layer (`api/`): one chat per calendar day, a full-page month calendar with tags and people, and a sidebar menu that opens the Entries and People pages. The check-in **no longer saves itself**, in the CLI either: only Save (or `/save`) reaches extract and the extractors. The simulation suite now sends `/save` at the end. Design: `docs/superpowers/specs/2026-12-22-web-ui-design.md`.
 - **Structure (2026-09-28):** moved to a full-stack layout: `backend/` (layered `core / models / repositories / services / cli / api`) + `frontend/` placeholder, with the root as a uv workspace. See Project layout below.
 
 ## Stack
@@ -75,13 +76,14 @@ diary_agent/                     uv workspace root: pyproject.toml, uv.lock, .ve
                                    memory.py, relationships.py (+ people_block)
         agent/                   ✓ LangGraph agent (replaced M1's services/chat.py)
           state.py  nodes.py  graph.py   ✓ StateGraph + checkpointer; extract -> save -> run_extractors
+          runtime.py             ✓ build_context(): real dependencies, shared by CLI and web
           tools.py               ✓ @tool search_entries, get_entries_by_date, remember_fact
       cli/
-        app.py                   ✓ `diary chat` (/checkin, /save, /cancel), `list`, `show`, `reindex`, `summary`, `memory`, `people`
-      api/                       HTTP API for the frontend (FastAPI, when a UI is built)
+        app.py                   ✓ `diary chat` (/checkin, /save, /cancel), `list`, `show`, `reindex`, `summary`, `memory`, `people`, `web`
+      api/                       ✓ FastAPI: journal.py (day views, one turn at a time), app.py (endpoints)
     tests/                       no Ollama; fakes; mirrors src/
       services/  services/agent/  repositories/   ✓
-  frontend/                      placeholder for a future web UI
+  frontend/                      ✓ React + Vite web UI, built to dist/ and served by `diary web`
   evals/                         needs Ollama; measures model quality
     run_evals.py                 ✓ M7 harness: scorecard + deltas vs last run, results JSON
     evaluators.py                ✓ pure scoring functions (unit-tested in evals/tests/)

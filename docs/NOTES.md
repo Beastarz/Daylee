@@ -412,3 +412,12 @@ All 24 new cells (rows 29-40) were graded pass; the judge failed 12 of them. Ove
 - In `diary chat`: "I met Lucas today, a new friend who is good at math", `/save`, then tomorrow "Lucas texted me". Check `diary people show Lucas`.
 - Write a third extractor (expenses) as one module plus one registry line, and check you didn't have to touch the graph.
 
+
+## Web UI
+- **Where to look:** `api/journal.py`, `api/app.py`, `services/agent/runtime.py`, `frontend/src/`. Design: `docs/superpowers/specs/2026-12-22-web-ui-design.md`.
+- **The graph didn't need a web version.** `stream_turn()` already yielded tokens and status, `thread_id` was already the day, and `interrupt()` state is on disk, so "Remember this?" became a card instead of a terminal prompt.
+- **Any day is just another `DiaryContext.day`.** Opening an old day uses that date as the thread and as "today" in the prompt.
+- **"Unsaved" is derived, not stored:** `len(messages) > saved_count` in the day's checkpoint. No second record to drift out of sync.
+- **Retry is `graph.stream(None, config)`.** The router's step was checkpointed before the model failed, so LangGraph continues from the failed node and the user's message isn't added twice. It's only offered when the failed node is a reply node, so a retry can't save.
+- **A turn outlives its request.** It runs in a worker thread and the response only reads its events, so closing the tab doesn't lose the reply. One lock allows one turn at a time: there is one local model and one writer.
+- **A local server is still reachable by websites.** Any page in the same browser can send requests to 127.0.0.1, so the API refuses unknown Host headers and non-JSON POSTs.
