@@ -178,6 +178,18 @@ def mentions_on(conn: sqlite3.Connection, day: date) -> list[tuple[Person, Menti
     return [(_to_person(r), _to_mention(r)) for r in rows.fetchall()]
 
 
+def names_between(conn: sqlite3.Connection, start: date, end: date) -> dict[date, list[str]]:
+    """Who was mentioned on each day in [start, end], for the calendar."""
+    ensure_schema(conn)
+    rows = conn.execute(
+        "SELECT m.entry_date, p.name FROM mentions m JOIN people p ON p.id = m.person_id "
+        "WHERE m.entry_date BETWEEN ? AND ? ORDER BY p.name", (start.isoformat(), end.isoformat()))
+    names: dict[date, list[str]] = {}
+    for row in rows:
+        names.setdefault(date.fromisoformat(row["entry_date"]), []).append(row["name"])
+    return names
+
+
 def delete_person(conn: sqlite3.Connection, name: str) -> bool:
     person = get_person(conn, name)
     if person is None:

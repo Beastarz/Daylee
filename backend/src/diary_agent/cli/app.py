@@ -1,4 +1,6 @@
+import threading
 import time
+import webbrowser
 from datetime import date
 
 import typer
@@ -9,8 +11,7 @@ from rich.table import Table
 
 from langgraph.types import Command
 
-from diary_agent.core.config import settings
-from diary_agent.core.llm import get_chat_model
+from diary_agent.core.config import PROJECT_ROOT, settings
 from diary_agent.models.entry import ExtractedEntry
 from diary_agent.models.memory import Memory, MemoryKind
 from diary_agent.models.summary import SummaryRecord
@@ -28,9 +29,9 @@ from diary_agent.services.agent.graph import (
     stream_turn,
     thread_config,
 )
+from diary_agent.services.agent.runtime import build_context
 from diary_agent.services.agent.state import DiaryContext
-from diary_agent.services.extraction import ExtractionError, build_extractor, get_extraction_model
-from diary_agent.services.extractors.run import build_runnables
+from diary_agent.services.extraction import ExtractionError
 
 app = typer.Typer(help="Local-first chat journal agent.", no_args_is_help=True)
 console = Console()
@@ -96,15 +97,7 @@ def run_turn(graph, graph_input, config: dict, ctx: DiaryContext) -> None:
 def chat():
     """Journal with the agent. Today's conversation is saved as you go and resumes on restart."""
     day = date.today()
-    ctx = DiaryContext(
-        chat_model=get_chat_model(),
-        extractor=build_extractor(get_extraction_model()),
-        conn=entry_repo.connect(),
-        vectors=vector_repo.open_store(),
-        day=day,
-        model_name=settings.chat_model,
-        extractors=build_runnables(get_extraction_model()),
-    )
+    ctx = build_context(day)
     store = memory_repo.open_store()
     graph = build_graph(open_checkpointer(), store)
     config = thread_config(day)
@@ -145,6 +138,28 @@ def chat():
     except (KeyboardInterrupt, EOFError):
         pass
     console.print("[dim]Goodbye - see you tomorrow.[/dim]")
+
+
+@app.command()
+def web(port: int = typer.Option(8765, help="Port on this computer."),
+        open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the page in your browser.")):
+    """Open the journal in your browser: daily chat, calendar, people and entries."""
+    # Imported here so the other commands don't pay for loading a web server.
+    import uvicorn
+
+    from diary_agent.api.app import create_app
+    from diary_agent.api.journal import Journal
+
+    dist = PROJECT_ROOT / "frontend" / "dist"
+    if not (dist / "index.html").exists():
+        console.print("[red]The page isn't built yet.[/red] Run: cd frontend; npm install; npm run build")
+        raise typer.Exit(1)
+    journal = Journal(build_graph(open_checkpointer(), memory_repo.open_store()), build_context(date.today()))
+    url = f"http://127.0.0.1:{port}"
+    console.print(f"Your journal is at {url} [dim](Ctrl+C to stop)[/dim]")
+    if open_browser:
+        threading.Timer(1.0, webbrowser.open, [url]).start()  # once the server is up
+    uvicorn.run(create_app(journal, dist), host="127.0.0.1", port=port, log_level="warning")
 
 
 @app.command("list")
